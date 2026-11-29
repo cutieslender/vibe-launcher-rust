@@ -1,0 +1,36 @@
+name: Build macOS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # bouton « Run workflow » dans l'onglet Actions
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Les deux architectures : Mac Intel (x86_64) et Apple Silicon (aarch64)
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            src-tauri
+
+      - name: Tests du cœur
+        run: cargo test -p vibelauncher-core
+
+      # Une seule image disque qui marche sur Intel ET Apple Silicon
+      - name: Compiler (.dmg universel)
+        working-directory: src-tauri
+        run: npx --yes @tauri-apps/cli@^2 build --bundles dmg --target universal-apple-darwin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VibeLauncher-macOS
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg

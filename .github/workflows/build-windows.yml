@@ -1,0 +1,36 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # bouton « Run workflow » dans l'onglet Actions
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            src-tauri
+
+      # Compile et teste le cœur sous Windows (trousseau Windows, CREATE_NO_WINDOW, etc.)
+      - name: Tests du cœur
+        run: cargo test -p vibelauncher-core
+
+      # Installeur Windows (NSIS). La CLI Tauri est téléchargée précompilée via npm.
+      - name: Compiler l'installeur
+        working-directory: src-tauri
+        run: npx --yes @tauri-apps/cli@^2 build --bundles nsis
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VibeLauncher-Windows
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/vibelauncher.exe
